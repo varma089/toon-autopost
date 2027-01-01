@@ -83,7 +83,7 @@ function remember() {
   if (E.NO_GIT) return; who(); sh('git', ['add', 'state.json']);
   if (!sh('git', ['status', '--porcelain', 'state.json'])) return;
   sh('git', ['commit', '-q', '-m', 'Remember what was posted']);
-  for (let i = 0; ; i++) try { sh('git', ['pull', '-q', '--rebase', 'origin', E.GITHUB_REF_NAME || 'main']); sh('git', ['push', '-q', 'origin', 'HEAD:' + (E.GITHUB_REF_NAME || 'main')]); return; } catch (e) { if (i > 2) throw e; }
+  for (let i = 0; ; i++) try { sh('git', ['pull', '-q', '--rebase', '--autostash', 'origin', E.GITHUB_REF_NAME || 'main']); sh('git', ['push', '-q', 'origin', 'HEAD:' + (E.GITHUB_REF_NAME || 'main')]); return; } catch (e) { if (i > 2) throw e; }
 }
 
 // ----- Instagram -----
