@@ -1,0 +1,8 @@
+{
+  "on": true,
+  "brand": "PaisaToons",
+  "genre": "all",
+  "star": null,
+  "instagram": { "reel": true, "story": true, "swipe": true },
+  "youtube": { "madeForKids": false }
+}

@@ -1,0 +1,62 @@
+name: Make and post
+on:
+  # Times are UTC. India is 5 hours 30 minutes ahead. Each run starts a little early, because making a video takes a few minutes.
+  schedule:
+    - cron: '12 13 * * 2'    # Tuesday, about 7 pm India: Instagram reel
+    - cron: '12 12 * * 3'    # Wednesday, about 6 pm India: Instagram reel
+    - cron: '12 13 * * 4'    # Thursday, about 7 pm India: Instagram reel and YouTube
+    - cron: '12 10 * * 5'    # Friday, about 4 pm India: YouTube
+    - cron: '12 13 * * 6'    # Saturday, about 7 pm India: YouTube
+    - cron: '47 6 * * 3-5'   # Wednesday to Friday, about 12:30 pm India: swipe post of the last reel
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What to do
+        type: choice
+        default: test only, post nothing
+        options: ['test only, post nothing', 'check my accounts', 'post a reel to Instagram', 'post a video to YouTube', 'post to both', 'post a swipe post']
+permissions:
+  contents: write
+concurrency:
+  group: post
+  cancel-in-progress: false
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Is it set up?
+        id: ready
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          if [ -n "$SCHEDULE" ] && [ -z "$IG_TOKEN" ] && [ -z "$YT_REFRESH_TOKEN" ]; then echo "Not set up yet, so nothing to post."; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Install tools
+        if: steps.ready.outputs.go
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Make and post
+        if: steps.ready.outputs.go
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          SCHEDULE: ${{ github.event.schedule }}
+          WHAT: ${{ inputs.what }}
+          IS_PRIVATE: ${{ github.event.repository.private }}
+        run: node bot.js
+      - name: Keep a copy to look at
+        if: always() && steps.ready.outputs.go
+        uses: actions/upload-artifact@v7
+        with:
+          name: what-was-made
+          path: out
+          if-no-files-found: ignore
+          retention-days: 7
