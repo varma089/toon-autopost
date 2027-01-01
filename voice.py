@@ -6,7 +6,7 @@ from kokoro_onnx import Kokoro
 D = os.environ.get('VOICE_DIR', 'voice-files')
 NARRATOR = os.environ.get('NARRATOR', 'am_puck')
 # the website's own voice numbers -> a better voice of the same kind
-WHO = {0: 'am_liam', 1: 'bf_emma', 2: 'am_onyx', 3: 'af_sarah', 4: 'am_michael', 5: 'af_heart', 6: 'am_echo', 7: 'af_bella', 20: NARRATOR}
+WHO = {0: 'am_liam', 1: 'bf_emma', 2: 'am_fenrir' if NARRATOR == 'am_onyx' else 'am_onyx', 3: 'af_sarah', 4: 'am_michael', 5: 'af_heart', 6: 'am_echo', 7: 'af_bella', 20: NARRATOR}
 m = onnx.load(f'{D}/kokoro-v1.0.onnx')
 DUR = '/encoder/Clip_output_0'  # how long each sound lasts, which the model works out anyway
 m.graph.output.append(onnx.helper.make_tensor_value_info(DUR, onnx.TensorProto.FLOAT, None))
