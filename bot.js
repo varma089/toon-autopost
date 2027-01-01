@@ -164,11 +164,11 @@ async function main() {
   const job = auto ? PLAN[E.SCHEDULE] : HAND[E.WHAT];
   if (auto && !job) throw Error('Unknown time: ' + E.SCHEDULE);
   if (!job) { const i = await produce(state.next, { reel: 1, swipe: 1, story: 1 }); fs.writeFileSync(`${OUT}/caption.txt`, caption(i) + '\n'); return say(`Test only. Made "${i.title}", ${i.seconds.toFixed(0)} seconds, ${i.swipe.length} swipe pictures, ${i.story.length} story pictures, voice: ${i.voice || 'website'}. Nothing was posted.`); }
-  const [kind, ...where] = job, day = new Date().toISOString().slice(0, 10), did = p => auto && state.posts.some(x => x.day == day && x.kind == kind && x.to == p);
+  const [kind, ...where] = job, day = new Date().toISOString().slice(0, 10), did = p => auto && state.posts.some(x => x.day == day && x.kind == kind && x.to == p && x.by == E.SCHEDULE);
   const to = where.filter(p => (p == 'ig' ? hasIg : hasYt) && !did(p)); for (const p of where) if (!(p == 'ig' ? hasIg : hasYt)) say((p == 'ig' ? 'Instagram' : 'YouTube') + ' is not set up yet, skipped.');
   if (!to.length) { if (!auto) throw Error('Add your account keys first.'); return say('Nothing to post.'); }
   if (to.includes('ig') && E.IS_PRIVATE == 'true') throw Error('This project is Private, so Instagram cannot collect the files. Open Settings, General, Danger Zone, Change visibility, and choose Public.');
-  const note = (p, id, n, title) => { state.posts.push({ day, kind, to: p, n, title, id }); remember(); say(`Posted to ${p == 'ig' ? 'Instagram' : 'YouTube'}: ${title}`); };
+  const note = (p, id, n, title) => { state.posts.push({ day, kind, to: p, n, title, id, ...(auto && { by: E.SCHEDULE }) }); remember(); say(`Posted to ${p == 'ig' ? 'Instagram' : 'YouTube'}: ${title}`); };
   if (kind == 'swipe') {
     if (auto && !cfg.instagram.swipe) return say('Swipe posts are switched off.');
     const last = state.posts.filter(x => x.kind == 'reel' && x.to == 'ig').at(-1); if (!last || state.posts.some(x => x.kind == 'swipe' && x.n == last.n)) return say('No new reel to turn into a swipe post.');
