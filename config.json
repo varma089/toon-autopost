@@ -6,7 +6,7 @@
   "instagram": {
     "username": "paisa.toons",
     "reel": true,
-    "story": true,
+    "story": false,
     "swipe": true
   },
   "youtube": {
