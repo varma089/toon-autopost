@@ -2,11 +2,7 @@ name: Make and post
 on:
   # Times are UTC. India is 5 hours 30 minutes ahead. Each run starts a little early, because making a video takes a few minutes.
   schedule:
-    - cron: '12 13 * * 2'    # Tuesday, about 7 pm India: Instagram reel
-    - cron: '12 12 * * 3'    # Wednesday, about 6 pm India: Instagram reel
-    - cron: '12 13 * * 4'    # Thursday, about 7 pm India: Instagram reel and YouTube
-    - cron: '12 10 * * 5'    # Friday, about 4 pm India: YouTube
-    - cron: '12 13 * * 6'    # Saturday, about 7 pm India: YouTube
+    - cron: '12 13 * * *'    # Every day, about 7 pm India: a new reel for Instagram, and YouTube once it is connected
     - cron: '47 6 * * 3-5'   # Wednesday to Friday, about 12:30 pm India: swipe post of the last reel
   workflow_dispatch:
     inputs:

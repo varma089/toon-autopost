@@ -11,7 +11,7 @@ const E = process.env, OUT = 'out';
 const UNI = /^EAA/.test((E.IG_TOKEN || '').trim()), IG = E.IG_BASE || (UNI ? 'https://graph.facebook.com/v26.0' : 'https://graph.instagram.com'), YT = E.YT_BASE || 'https://www.googleapis.com', GO = E.GO_BASE || 'https://oauth2.googleapis.com';
 const cfg = JSON.parse(fs.readFileSync('config.json')), state = JSON.parse(fs.readFileSync('state.json'));
 const PAUSE = +(E.PAUSE_MS || 10000), sleep = ms => new Promise(r => setTimeout(r, ms));
-const PLAN = { '12 13 * * 2': ['reel', 'ig'], '12 12 * * 3': ['reel', 'ig'], '12 13 * * 4': ['reel', 'ig', 'yt'], '12 10 * * 5': ['reel', 'yt'], '12 13 * * 6': ['reel', 'yt'], '47 6 * * 3-5': ['swipe', 'ig'] };
+const PLAN = { '12 13 * * *': ['reel', 'ig', 'yt'], '47 6 * * 3-5': ['swipe', 'ig'] };
 const HAND = { 'post a reel to Instagram': ['reel', 'ig'], 'post a video to YouTube': ['reel', 'yt'], 'post to both': ['reel', 'ig', 'yt'], 'post a swipe post': ['swipe', 'ig'] };
 const say = t => console.log(t);
 const sh = (c, a, o = {}) => execFileSync(c, a, { stdio: ['ignore', 'pipe', 'inherit'], encoding: 'utf8', ...o }).trim();
