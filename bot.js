@@ -1,10 +1,11 @@
 // Makes a cartoon reel (and its pictures) with the website in ./site, then posts it. Runs on GitHub Actions. No AI service, no fee.
 import { chromium } from 'playwright';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import readline from 'node:readline';
 
 const E = process.env, OUT = 'out';
 // Two kinds of Instagram key: newer Meta apps (Unified login) give one that starts with EAA and can be set to never expire; older ones last 60 days.
@@ -28,6 +29,17 @@ function serve() {
   });
   return new Promise(ok => srv.listen(0, '127.0.0.1', () => ok(srv)));
 }
+// The deep, lively voice (voice.py). If it cannot start, the website's own voices are used, so a post is never missed.
+async function bigVoice() {
+  if (!cfg.voice) return null;
+  const p = spawn(E.PYTHON || 'python3', ['voice.py'], { env: { ...E, NARRATOR: cfg.voice.narrator, IG_TOKEN: '', YT_CLIENT_SECRET: '', YT_REFRESH_TOKEN: '' }, stdio: ['pipe', 'pipe', 'inherit'] }), wait = [];
+  let dead = null; const die = m => { dead = Error(m); for (const q of wait.splice(0)) q[1](dead); };
+  p.on('error', e => die(e.message)); p.on('exit', c => die('the voice stopped, code ' + c)); p.stdin.on('error', () => {});
+  const line = () => new Promise((ok, no) => dead ? no(dead) : wait.push([ok, no]));
+  readline.createInterface({ input: p.stdout }).on('line', t => { const q = wait.shift(); if (q) try { q[0](JSON.parse(t)); } catch (e) { q[1](e); } });
+  const late = setTimeout(() => p.kill(), 20 * 60e3), stop = () => { clearTimeout(late); p.kill(); };
+  try { await line(); return { stop, ask: d => { const a = line(); if (!dead) p.stdin.write(JSON.stringify(d) + '\n'); return a; } }; } catch (e) { stop(); say('The deep voice could not start (' + e.message + '), so the website voices are used.'); return null; }
+}
 async function produce(n, want) {
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
   const srv = await serve(), br = await chromium.launch();
@@ -49,7 +61,14 @@ async function produce(n, want) {
       await (await d).saveAs(path.join(OUT, name));
     };
     if (want.reel) {
-      await grab(`(async()=>{let r=window.R;r=await voiced(r,r.look,r.raw,()=>{});if(VT.fail)throw Error(VT.fail);window.R=r;const o=await encode(r,()=>{});if(!o.sound)throw Error('The video has no sound.');return o.blob})()`, 'raw.mp4');
+      const talk = () => pg.evaluate(() => X(`(async()=>{let r=window.R;r=await voiced(r,r.look,r.raw,()=>{});if(VT.fail)throw Error(VT.fail);window.R=r})()`)), big = await bigVoice();
+      if (big) try {
+        await pg.exposeFunction('bigAsk', d => big.ask(d)); await pg.evaluate(p => { window.ARG = p; return X(`NAR.big=[20,window.ARG];st.nar='big';VT.ready=Promise.resolve();
+          VT.w={postMessage(d){const end=(i,x)=>{const q=VT.wait[d.id];delete VT.wait[d.id];q&&q[i](x)};window.bigAsk({text:d.text,sid:d.sid,speed:d.speed}).then(r=>r.err?end(1,Error(r.err)):end(0,{cl:r.cl,a:new Float32Array(Uint8Array.from(atob(r.a),c=>c.charCodeAt(0)).buffer)}),e=>end(1,e))}};0`); }, cfg.voice.pitch || 1);
+        await talk(); info.voice = cfg.voice.narrator;
+      } catch (e) { say('The deep voice had a problem (' + e.message.split('\n')[0] + '), so the website voices are used.'); await pg.evaluate(() => X(`st.nar='deep';VT.ready=null;VT.w=null;VT.fail='';VT.cache.clear();0`)); } finally { big.stop(); }
+      if (!info.voice) await talk();
+      await grab(`(async()=>{let r=window.R;const o=await encode(r,()=>{});if(!o.sound)throw Error('The video has no sound.');return o.blob})()`, 'raw.mp4');
       sh('ffmpeg', ['-v', 'error', '-y', '-i', `${OUT}/raw.mp4`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-maxrate', '5M', '-bufsize', '10M', '-pix_fmt', 'yuv420p', '-g', '60', '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '128k', '-movflags', '+faststart', `${OUT}/reel.mp4`]);
       fs.rmSync(`${OUT}/raw.mp4`);
       info.seconds = +sh('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', `${OUT}/reel.mp4`]);
@@ -144,7 +163,7 @@ async function main() {
   if (auto && !cfg.on) return say('Posting is switched off in config.json.');
   const job = auto ? PLAN[E.SCHEDULE] : HAND[E.WHAT];
   if (auto && !job) throw Error('Unknown time: ' + E.SCHEDULE);
-  if (!job) { const i = await produce(state.next, { reel: 1, swipe: 1, story: 1 }); fs.writeFileSync(`${OUT}/caption.txt`, caption(i) + '\n'); return say(`Test only. Made "${i.title}", ${i.seconds.toFixed(0)} seconds, ${i.swipe.length} swipe pictures, ${i.story.length} story pictures. Nothing was posted.`); }
+  if (!job) { const i = await produce(state.next, { reel: 1, swipe: 1, story: 1 }); fs.writeFileSync(`${OUT}/caption.txt`, caption(i) + '\n'); return say(`Test only. Made "${i.title}", ${i.seconds.toFixed(0)} seconds, ${i.swipe.length} swipe pictures, ${i.story.length} story pictures, voice: ${i.voice || 'website'}. Nothing was posted.`); }
   const [kind, ...where] = job, day = new Date().toISOString().slice(0, 10), did = p => auto && state.posts.some(x => x.day == day && x.kind == kind && x.to == p);
   const to = where.filter(p => (p == 'ig' ? hasIg : hasYt) && !did(p)); for (const p of where) if (!(p == 'ig' ? hasIg : hasYt)) say((p == 'ig' ? 'Instagram' : 'YouTube') + ' is not set up yet, skipped.');
   if (!to.length) { if (!auto) throw Error('Add your account keys first.'); return say('Nothing to post.'); }

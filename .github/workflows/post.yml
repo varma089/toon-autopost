@@ -37,9 +37,29 @@ jobs:
           sudo apt-get install -y -qq ffmpeg fonts-noto-color-emoji
           npm install --no-audit --no-fund
           npx playwright install --with-deps chromium
+      - name: Keep the voice files between runs
+        if: steps.ready.outputs.go
+        continue-on-error: true
+        uses: actions/cache@v4
+        with:
+          path: voice-files
+          key: kokoro-v1.0
+      - name: Get the deep voice
+        if: steps.ready.outputs.go
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          python3 -m venv /tmp/voice
+          /tmp/voice/bin/pip install -q kokoro-onnx==0.7.0 onnxruntime==1.32.0 onnx
+          mkdir -p voice-files && cd voice-files
+          B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          for f in kokoro-v1.0.onnx voices-v1.0.bin; do [ -s $f ] || curl -sSfL --retry 4 -o $f $B/$f; done
+          echo "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5  kokoro-v1.0.onnx
+          bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d  voices-v1.0.bin" | sha256sum -c || { rm -f *; exit 1; }
       - name: Make and post
         if: steps.ready.outputs.go
         env:
+          PYTHON: /tmp/voice/bin/python
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}

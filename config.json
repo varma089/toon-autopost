@@ -3,6 +3,17 @@
   "brand": "PaisaToons",
   "genre": "money",
   "star": null,
-  "instagram": { "username": "paisa.toons", "reel": true, "story": true, "swipe": true },
-  "youtube": { "madeForKids": false }
+  "instagram": {
+    "username": "paisa.toons",
+    "reel": true,
+    "story": true,
+    "swipe": true
+  },
+  "youtube": {
+    "madeForKids": false
+  },
+  "voice": {
+    "narrator": "am_puck",
+    "pitch": 0.94
+  }
 }
