@@ -7,7 +7,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const E = process.env, OUT = 'out';
-const IG = E.IG_BASE || 'https://graph.instagram.com', YT = E.YT_BASE || 'https://www.googleapis.com', GO = E.GO_BASE || 'https://oauth2.googleapis.com';
+// Two kinds of Instagram key: newer Meta apps (Unified login) give one that starts with EAA and can be set to never expire; older ones last 60 days.
+const UNI = /^EAA/.test((E.IG_TOKEN || '').trim()), IG = E.IG_BASE || (UNI ? 'https://graph.facebook.com/v26.0' : 'https://graph.instagram.com'), YT = E.YT_BASE || 'https://www.googleapis.com', GO = E.GO_BASE || 'https://oauth2.googleapis.com';
 const cfg = JSON.parse(fs.readFileSync('config.json')), state = JSON.parse(fs.readFileSync('state.json'));
 const PAUSE = +(E.PAUSE_MS || 10000), sleep = ms => new Promise(r => setTimeout(r, ms));
 const PLAN = { '12 13 * * 2': ['reel', 'ig'], '12 12 * * 3': ['reel', 'ig'], '12 13 * * 4': ['reel', 'ig', 'yt'], '12 10 * * 5': ['reel', 'yt'], '12 13 * * 6': ['reel', 'yt'], '47 6 * * 3-5': ['swipe', 'ig'] };
@@ -98,7 +99,7 @@ async function api(method, url, params, name) {
 }
 let igT = null;
 async function igToken() {
-  if (igT) return igT; let t = E.IG_TOKEN.trim(), at = 0;
+  if (igT) return igT; let t = E.IG_TOKEN.trim(), at = 0; if (UNI) { delete state.ig; return igT = t; }
   if (state.ig) try { t = open(state.ig.key); at = Date.parse(state.ig.renewed); } catch { say('A new Instagram token was added, so the old one is dropped.'); delete state.ig; }
   if (!E.DRY_ACCOUNTS && Date.now() - at > 6 * 864e5) try {
     const j = await api('GET', `${IG}/refresh_access_token`, { grant_type: 'ig_refresh_token', access_token: t }, 'Renewing the Instagram sign-in');
@@ -106,7 +107,15 @@ async function igToken() {
   } catch (e) { say(e.message + '. (Normal on the first day: a new token can only be renewed after 24 hours.)'); }
   return igT = t;
 }
-const igMe = async () => { const j = await api('GET', `${IG}/me`, { fields: 'user_id,username', access_token: await igToken() }, 'Opening your Instagram account'); return { id: j.user_id || j.id, name: j.username }; };
+const igMe = async () => { if (UNI) return igMine(); const j = await api('GET', `${IG}/me`, { fields: 'user_id,username', access_token: await igToken() }, 'Opening your Instagram account'); return { id: j.user_id || j.id, name: j.username }; };
+async function igMine() {
+  const j = await api('GET', `${IG}/me/assigned_instagram_accounts`, { fields: 'id,username', access_token: await igToken() }, 'Opening your Instagram account'), L = j.data || [];
+  const want = String(cfg.instagram.username || '').replace(/^@/, '').toLowerCase(), a = want ? L.find(x => String(x.username).toLowerCase() == want) : L[0];
+  if (!L.length) throw Error('Opening your Instagram account: this key has no Instagram account attached. Make the key again and choose your PaisaToons account.');
+  if (!a) throw Error(`Opening your Instagram account: this key does not include ${want}.`);
+  if (!want && L.length > 1) throw Error('Opening your Instagram account: this key has more than one account (' + L.map(x => x.username).join(', ') + '). Put the right one in config.json as "username".');
+  return { id: a.id, name: a.username };
+}
 async function igReady(id, name) {
   for (let i = 0; i < 60; i++) { const j = await api('GET', `${IG}/${id}`, { fields: 'status_code,status', access_token: await igToken() }, name); if (j.status_code == 'FINISHED') return; if (j.status_code == 'ERROR' || j.status_code == 'EXPIRED') throw Error(`${name}: Instagram could not read the file (${j.status || j.status_code})`); await sleep(PAUSE); }
   throw Error(`${name}: Instagram took too long`);
