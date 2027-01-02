@@ -2435,8 +2435,14 @@ return T=>{Q=[0,...S.slice(1,-1).map(x=>x-.06),D];Object.assign(L,{cups:U.ca,pri
  T_=U.T.map((x,i)=>[[0,2.7,5.6,8.7,RL,RR,END][i],[2.7,5.6,8.7,RL,RR,END,DUR][i],...x]);draw(T)}})();
 
 const fit=c=>c;
-function setReel(o){ID=o.id;S=[...o.S,o.D];EN=o.E;D=o.D;U=o.U;BR=o.brand;C0=o.c0;C1=o.c1}
-function draw(t){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.setLineDash([]);R[ID](t);if(['stalls','penny','snack','salary','card','early'].includes(ID))subtitles(t);brand(t)}
+function setReel(o){ID=o.id;S=[...o.S,o.D0??o.D];EN=o.E;D=o.D0??o.D;CT=o.ct||null;U=o.U;BR=o.brand;C0=o.c0;C1=o.c1}
+function draw(t){g.setTransform(1,0,0,1,0,0);g.globalAlpha=1;g.setLineDash([]);R[ID](t);if(['stalls','penny','snack','salary','card','early'].includes(ID))subtitles(t);brand(t);if(CT)askPart(t)}
+// the ending: the narrator asks for a like and a follow, while the buttons are pressed on screen
+let CT=null;
+function askPart(t){const k=back(p(t,CT.S-.25,CT.S+.05));if(k<=0)return;const W=CT.t.split(' '),at0=q=>{const i=W.findIndex(w=>w.toLowerCase().startsWith(q));return i<0?CT.S+.4:CT.words?.[i]??CT.S+(CT.E-CT.S)*i/W.length};
+ let hw=-1;if(CT.words&&U.cc!==false&&t<=CT.E+.12)while(hw<CT.words.length-1&&t>=CT.words[hw+1]-.03)hw++;
+ const btn=(y,w,e,label,c,when)=>{const q=t-when,on=q>0,s=1-.12*Math.exp(-((q*9)**2));at(0,y,s,()=>{rr(-w/2,-58,w,116,58,on?'#ffe04f':c,INK,8);g.font='800 62px B';const tw=g.measureText(label).width;em(e,-tw/2-10,0,60,on&&q<.9?Math.sin(q*26)*.35*(1-q/.9):0);tx(label,42,4,62,on?INK:'#fff')});if(on&&q<.5){g.save();g.globalAlpha*=1-q/.5;g.strokeStyle='#ffe04f';g.lineWidth=8;g.beginPath();g.roundRect(-w/2-q*60,y-58-q*60,w+q*120,116+q*120,58+q*40);g.stroke();g.restore()}};
+ at(540,608,k*.84,()=>{rr(-540,-230,1080,460,48,'#1d1230f2','#fff',8);btn(-145,520,'👍','LIKE','#2f7bff',at0('like'));btn(0,620,'➕','FOLLOW','#ff3f56',at0('follow'));btn(145,740,'🔔','SUBSCRIBE','#e02020',at0('subscribe'))});voiceover(CT.t,k,0,hw)}
 
 // ---------- the cast ----------
 const CAST=[
@@ -3012,6 +3018,7 @@ function mixAudio(id,S,E,D,peak,voices,seed,o={}){const MG=o.music??1;
  if(o.count!=null)for(let i=0;i<3;i++)add(0,E[o.count]+.35+i,ding(i<2?76:83,.5),.3);if(o.count!=null)add(0,S[peak]+.05,ding(88),.3);
  // voice, if the person recorded one
  const V=new Float32Array(N);let any=0;voices.forEach((v,i)=>{if(!v)return;any=1;const o=Math.floor(S[i]*SR);for(let j=0;j<v.length&&o+j<N;j++)V[o+j]+=v[j]});
+ if(o.cta){const c=o.cta;if(c.v){any=1;const q=Math.floor(c.S*SR);for(let j=0;j<c.v.length&&q+j<N;j++)V[q+j]+=c.v[j]}[['like',0],['follow',4],['subscribe',7]].forEach(([w,m])=>{const i=c.t.split(' ').findIndex(x=>x.toLowerCase().startsWith(w));if(i>=0)add(0,c.words?.[i]??c.S+(c.E-c.S)*i/c.t.split(' ').length,ding(84+m,.6),.16)})}
  const L=new Float32Array(N),Rr=new Float32Array(N),w=8000;let sum=0,mx=1e-6;for(let i=0;i<N;i++){sum+=Math.abs(V[Math.min(N-1,i+w/2)])-(i>=w/2?Math.abs(V[i-w/2]):0);const dk=any?1-.62*Math.min(1,Math.max(0,sum/w)/.04):1,vv=Math.tanh(V[i]*1.3)*1.15,f=Math.min(1,(N-i)/(SR*.12));L[i]=Math.tanh(((ML[i]*.9*MG+FL[i]*.7*Math.min(1,MG*1.6))*dk*.75+vv)*1.1)*f;Rr[i]=Math.tanh(((MR[i]*.9*MG+FR[i]*.7*Math.min(1,MG*1.6))*dk*.75+vv)*1.1)*f;mx=Math.max(mx,Math.abs(L[i]),Math.abs(Rr[i]))}
  const k=(any?.89:.7)/mx;for(let i=0;i<N;i++){L[i]*=k;Rr[i]*=k}return[L,Rr]}
 
@@ -3038,10 +3045,11 @@ function shape(a,pitch){let i=0,z=a.length;const w=240,loud=o=>{let q=0;for(let 
  const r=pitch*24000/SR,n=Math.floor((z-i-1)/r),x=new Float32Array(n);let q=0,c=0;for(let j=0;j<n;j++){const f=i+j*r,k=Math.floor(f),u=f-k;x[j]=a[k]*(1-u)+(a[k+1]||0)*u;if(Math.abs(x[j])>.02){q+=x[j]*x[j];c++}}
  const g=.2/Math.max(.02,Math.sqrt(q/Math.max(1,c)));for(let j=0;j<n;j++)x[j]*=g*Math.min(1,j/200,(n-j)/900);x.off=i/24000;return x}
 const NAR={deep:[2,.96],clear:[4,1],warm:[5,1],calm:[3,1]};
-function speaker(r,i){const s=STORIES[r.id],nar=NAR[st.nar]||(s.dark?NAR.deep:s.g=='money'?NAR.warm:NAR.clear);if(s.show||r.id=='chat'){const w=r.u.lines[i].w;return w<0?nar:s.show?r.u.cast[w].v:(w?r.c1:r.c0).v}if(r.id=='pay')return i%2?[6,1.12]:r.c0.v;return nar}
-const vkey=(r,i)=>speaker(r,i).join()+'|'+r.say[i];
-const vcached=r=>r.say.map((_,i)=>voice[r.id]?.[i]||VT.cache.get(vkey(r,i))||null);
-async function voiced(r,lk,u0,say){if(st.sound=='off')return r;try{await vload(say);for(let i=0;i<r.say.length;i++){if(stopAsked)throw Error('Stopped.');if(voice[r.id]?.[i])continue;const k=vkey(r,i);if(!VT.cache.has(k)){say(`Speaking line ${i+1} of ${r.say.length}…`);const [sid,pitch,sp]=speaker(r,i),d=await vask({text:speakable(r.say[i]),sid,speed:1.08*(sp||1)/pitch});if(VT.cache.size>300)VT.cache.delete(VT.cache.keys().next().value);const x=shape(d.a,pitch),fix=v=>Math.max(0,(v-x.off)/pitch);x.words=wordTimes(r.say[i],d.cl.map(c=>({w:c.w.map(fix),e:fix(c.e)})),x.length/SR);x.env=envelope(x);VT.cache.set(k,x)}}VT.fail='';return plan(r.id,u0,lk,vcached(r))}catch(e){if(e.message=='Stopped.')throw e;VT.fail='The voices could not start: '+(e.message||e)+'. Press Try voices again. To go on without talking, set Talking voices to Off.';throw Error(VT.fail)}}
+function speaker(r,i){const s=STORIES[r.id],nar=NAR[st.nar]||(s.dark?NAR.deep:s.g=='money'?NAR.warm:NAR.clear);if(i==r.say.length)return nar;if(s.show||r.id=='chat'){const w=r.u.lines[i].w;return w<0?nar:s.show?r.u.cast[w].v:(w?r.c1:r.c0).v}if(r.id=='pay')return i%2?[6,1.12]:r.c0.v;return nar}
+const vkey=(r,i)=>speaker(r,i).join()+'|'+lineText(r,i);
+const lineText=(r,i)=>i<r.say.length?r.say[i]:r.ct.t;
+const vcached=r=>[...r.say,0].map((_,i)=>voice[r.id]?.[i]||VT.cache.get(vkey(r,i))||null);
+async function voiced(r,lk,u0,say){if(st.sound=='off')return r;try{await vload(say);for(let i=0;i<=r.say.length;i++){if(stopAsked)throw Error('Stopped.');if(voice[r.id]?.[i])continue;const k=vkey(r,i);if(!VT.cache.has(k)){say(`Speaking line ${i+1} of ${r.say.length+1}…`);const [sid,pitch,sp]=speaker(r,i),d=await vask({text:speakable(lineText(r,i)),sid,speed:1.08*(sp||1)/pitch});if(VT.cache.size>300)VT.cache.delete(VT.cache.keys().next().value);const x=shape(d.a,pitch),fix=v=>Math.max(0,(v-x.off)/pitch);x.words=wordTimes(lineText(r,i),d.cl.map(c=>({w:c.w.map(fix),e:fix(c.e)})),x.length/SR);x.env=envelope(x);VT.cache.set(k,x)}}VT.fail='';return plan(r.id,u0,lk,vcached(r))}catch(e){if(e.message=='Stopped.')throw e;VT.fail='The voices could not start: '+(e.message||e)+'. Press Try voices again. To go on without talking, set Talking voices to Off.';throw Error(VT.fail)}}
 
 // Best times to post. Hours are the viewers' local time. Source: Buffer's 2026 studies (Instagram 9.6M posts, YouTube 1.8M videos). Index 0 is Sunday; first hour is the pick.
 const POST={ig:{name:'Instagram Reels',top:[3,4,2],low:[5,6],h:[[21,22,20],[19,18,20],[19,15,17],[18,12,8],[19,9,8],[22,21],[21,22,20]]},yt:{name:'YouTube Shorts',top:[5,6,4],low:[1,2],h:[[19,20,17],[20,17,18],[20,21,19],[19,20,21],[19,20,21],[16,18,19],[19,11,18]]}};
@@ -3144,15 +3152,18 @@ loadMine();
 const seeded=s=>{let q=(s*48271+11)%2147483647;const f=()=>{q=q*16807%2147483647;return q/2147483647};for(let i=0;i<4;i++)f();const r=a=>a?a[Math.floor(f()*a.length)]:f();return r};
 const base=id=>{const s=STORIES[id],u={...s.d},c=s.cast;if(Array.isArray(c)){if(!u.a&&id!='chat'&&!s.show){u.a=CAST[c[0]].n;if(c.length>1)u.b=CAST[c[1]].n}}return u};
 const params=id=>st.u[id]||(st.u[id]=base(id)),look=id=>st.look[id]||(st.look[id]=(STORIES[id].cast||[0,1]).slice());
+// what the narrator says at the end of every video
+const ASK=['Like this, and follow or subscribe, for a new NEXT every day!','If you enjoyed this, press like, then follow or subscribe. A new NEXT is coming tomorrow!','Like it, follow or subscribe, and come back tomorrow for the next NEXT!'],ASKN={money:'money story',learn:'lesson',products:'clever find',funny:'funny story',mystery:'mystery',facts:'fact'};
+function askText(id,u){const q=partOf(id,u);if(q&&q.p&&q.p<q.n)return`Like this, and follow or subscribe, so you do not miss part ${q.p+1}!`;let h=0;for(const c of id+(u.t1||'')+(u.t2||''))h=(h*31+c.charCodeAt(0))>>>0;return ASK[h%3].replace('NEXT',ASKN[STORIES[id].g]||'story')}
 function plan(id,u0,lk,vs){const s=STORIES[id],u={...u0,cast:lk.slice(0,s.cn||4).map(i=>CAST[i]||CAST[0])};s.f.forEach(([k,,ty])=>{if(ty=='num')u[k]=+u[k]||0;else u[k]=String(u[k]??'')});u.a=u.a||'A';u.b=u.b||'B';let err='';try{s.calc(u);err=s.bad(u)}catch(e){err='Check the numbers.'}
  s.f.forEach(([k,l,ty,o])=>{if(!err&&ty=='num'&&(u[k]<o.min||u[k]>o.max))err=`${l.replace(' $','')} must be between ${o.min} and ${o.max}.`});if(err)return{err,u};
  u.T=s.T(u);const say=s.say(u),SS=[],E=[];const pk=u.peak??s.peak;let x=.08;say.forEach((l,i)=>{x+=i==pk&&!s.show?.35:0;const v=vs?.[i],d=Math.max(MIN[id]?.[i]||1.2,v?v.length/SR:.6+l.split(/\s+/).length*.3);SS.push(x);E.push(v?x+v.length/SR:x+d-.15);x+=d+(s.talk?.2:.16)+(u.hold?.[i]||0)});
- const D=Math.round((x+(s.talk?1.9:.9))*30)/30;u.say=say;u.cc=st.cc!='off';u.env=say.map((_,i)=>{const v=vs?.[i];return v?v.env||(v.env=envelope(v)):null});u.words=say.map((l,i)=>{const v=vs?.[i];return v?(v.words||wordTimes(l,null,v.length/SR)).map(x=>x+SS[i]):null});return{id,id2:id,u,U:u,say,S:SS,E,D,brand:st.brand||'PaisaToons',c0:CAST[lk[0]]||CAST[0],c1:CAST[lk[1]]||CAST[1],peak:pk<0?say.length-1:pk,look:lk,raw:u0,voices:vs||[],cap:s.cap(u),pin:s.pin,tags:'#'+(st.brand||'').toLowerCase().replace(/[^a-z0-9]/g,'')+' '+s.tags,title:u.T[0].join(' ')}}
+ const D0=Math.round((x+(s.talk?1.9:.9))*30)/30,cv=vs?.[say.length],ct={t:askText(id,u),S:Math.max(E.at(-1)+1.1,D0-.6)};ct.v=cv||null;const cl=cv?cv.length/SR:ct.t.split(' ').length*.33;ct.E=ct.S+cl;ct.words=cv?(cv.words||wordTimes(ct.t,null,cl)).map(w=>w+ct.S):null;const D=Math.round((ct.E+.7)*30)/30;u.say=say;u.cc=st.cc!='off';u.env=say.map((_,i)=>{const v=vs?.[i];return v?v.env||(v.env=envelope(v)):null});u.words=say.map((l,i)=>{const v=vs?.[i];return v?(v.words||wordTimes(l,null,v.length/SR)).map(x=>x+SS[i]):null});return{id,id2:id,u,U:u,say,S:SS,E,D,D0,ct,brand:st.brand||'PaisaToons',c0:CAST[lk[0]]||CAST[0],c1:CAST[lk[1]]||CAST[1],peak:pk<0?say.length-1:pk,look:lk,raw:u0,voices:(vs||[]).slice(0,say.length),cap:s.cap(u),pin:s.pin,tags:'#'+(st.brand||'').toLowerCase().replace(/[^a-z0-9]/g,'')+' '+s.tags,title:u.T[0].join(' ')}}
 const setR=r=>setReel({...r,id:STORIES[r.id].show?'show':r.id});
 let cur=null,playing=null,busy=false,at0=0,ac=null,audioKey='',audioBuf=null;
 const ctx=()=>ac||(ac=new AudioContext({sampleRate:SR}));
 const seedOf=r=>[...JSON.stringify(r.say)].reduce((a,c)=>(a*31+c.charCodeAt(0))%99991,7);
-const sound=r=>mixAudio(r.id,r.S,r.E,r.D,r.peak,r.voices,seedOf(r),{music:{off:0,low:.4,normal:1}[st.music]??.4,dark:STORIES[r.id].dark,count:r.u.count});
+const sound=r=>mixAudio(r.id,r.S,r.E,r.D,r.peak,r.voices,seedOf(r),{music:{off:0,low:.4,normal:1}[st.music]??.4,dark:STORIES[r.id].dark,count:r.u.count,cta:r.ct});
 const show=t=>{at0=t;draw(t);$('seek').value=t/cur.D*1000;$('clock').textContent=t.toFixed(1)+' / '+cur.D.toFixed(1)+' s'};
 function stop(){cancelAnimationFrame(pv);if(playing){try{playing.src.stop()}catch(e){}cancelAnimationFrame(playing.raf);playing=null}$('play').textContent='Play with sound'}
 const novoice=()=>{$('vbad').hidden=!VT.fail;$('vbadt').textContent=VT.fail};
@@ -3180,7 +3191,7 @@ function renew(keepCast){if(busy)return;remember();fresh(st.id,keepCast);fields(
 function recast(){if(busy||st.id=='stalls')return renew();remember();const id=st.id,lk=cast4(luck(),id),u=params(id);if(!STORIES[id].show&&id!='chat'){u.a=CAST[lk[0]].n;u.b=CAST[lk[1]].n}st.look[id]=lk;delete voice[id];fields();refresh(true);preview()}
 function goBack(){if(busy||!past.length)return;const o=past.pop();st.u[o.id]=o.u;st.look[o.id]=o.lk;edited[o.id]=o.ed;pinned[o.id]=o.pin;delete voice[o.id];$('back').disabled=!past.length;st.id=o.id;fields();refresh(true);preview()}
 // tab pictures follow the story inside them
-function thumb(id,r){const b=$('tab-'+id);if(!b)return;r=r||plan(id,params(id),look(id));if(r.err)return;const c=STORIES[id];setR(r);draw(id=='chat'?r.S[0]+.6:id=='pay'?r.S[1]+.8:c.show?r.S[Math.min(id=='mystery'?0:2,r.S.length-1)]+.9:r.D-1);b.querySelector('canvas').getContext('2d').drawImage($('c'),0,230,1080,1440,0,0,216,288);b.querySelector('small').textContent=c.show||id=='chat'?r.title:''}
+function thumb(id,r){const b=$('tab-'+id);if(!b)return;r=r||plan(id,params(id),look(id));if(r.err)return;const c=STORIES[id];setR(r);draw(id=='chat'?r.S[0]+.6:id=='pay'?r.S[1]+.8:c.show?r.S[Math.min(id=='mystery'?0:2,r.S.length-1)]+.9:r.D0-1);b.querySelector('canvas').getContext('2d').drawImage($('c'),0,230,1080,1440,0,0,216,288);b.querySelector('small').textContent=c.show||id=='chat'?r.title:''}
 function shuffleTabs(){if(busy)return;stop();for(const b of $('tabs').children)if(!b.hidden&&!edited[b.dataset.id]){if(b.dataset.id==st.id)remember();fresh(b.dataset.id);thumb(b.dataset.id)}fields();refresh(true);preview()}
 // silent moving preview after every change
 let pv=0;function preview(){cancelAnimationFrame(pv);if(!cur||matchMedia('(prefers-reduced-motion:reduce)').matches)return;const r=cur,t0=performance.now();const f=()=>{if(playing||busy||cur!=r)return;const t=(performance.now()-t0)/1000;if(t>r.D-.6)return;show(t);pv=requestAnimationFrame(f)};pv=requestAnimationFrame(f)}
@@ -3240,7 +3251,7 @@ async function start(){await Promise.all([logo.decode(),document.fonts.load('800
  $('brand').oninput=e=>{st.brand=e.target.value.slice(0,20);refresh()};$('play').onclick=play;$('seek').oninput=e=>{if(busy)return;stop();show(e.target.value/1000*(cur.D-.05))};
  findUI();makerUI();adUI();picsUI();$('surprise').onclick=()=>renew();$('recast').onclick=recast;$('back').onclick=goBack;$('shuffle').onclick=shuffleTabs;$('vagain').onclick=()=>{VT.fail='';novoice();play()};$('reset').onclick=()=>{if(busy)return;delete st.u[st.id];delete st.look[st.id];delete voice[st.id];edited[st.id]=false;fields();refresh(true)};
  $('aud').innerHTML=Object.entries(AUD).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('aud').onchange=e=>{st.aud=e.target.value;keep();timesUI()};timesUI();setInterval(timesUI,6e4);$('hint').onclick=()=>$('times').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});$('make').onclick=e=>get('save',e.currentTarget);$('postig').onclick=e=>get('post',e.currentTarget);$('dcopy').onclick=e=>copy($('cap').value,e.currentTarget);if(window.claude?.use)saver().then(d=>{$('nosave').hidden=!!d;$('nosave').textContent=NOSAVE});$('halt').onclick=()=>{stopAsked=true};$('go').onclick=()=>{make();$('stage').scrollIntoView({block:'start'})};$('again').onclick=()=>{if(!busy){st.nx[st.g]=1;keep();count()}};$('alltext').onclick=e=>save(new Blob([texts.join('\n\n----------\n\n')],{type:'text/plain'}),'captions.txt',e.target);count();
- $('cover').onclick=e=>{const b=e.target;stop();show(Math.max(0,cur.D-1.1));$('c').toBlob(x=>save(x,slug(cur.title)+'-cover.jpg',b),'image/jpeg',.92)};
+ $('cover').onclick=e=>{const b=e.target;stop();show(Math.max(0,cur.D0-1.1));$('c').toBlob(x=>save(x,slug(cur.title)+'-cover.jpg',b),'image/jpeg',.92)};
  $('ccopy').onclick=e=>copy($('cap').value,e.target);$('pcopy').onclick=e=>copy($('pin').value,e.target);$('prompt').textContent=PROMPT;$('prcopy').onclick=e=>copy(PROMPT,e.target);$('read').onclick=script;
  $('lines').onclick=e=>{const b=e.target.closest('button');if(b&&!busy)record(+b.dataset.i,b)};$('novoice').onclick=()=>{delete voice[st.id];$('vmsg').textContent='Voice removed.';refresh()};
  $('plan').onclick=e=>{const b=e.target.closest('button');if(b&&!busy){const o=dayIdea(+b.dataset.d);remember();setAll(o.id,o.u,o.lk);edited[o.id]=false;pinned[o.id]=true;pick(o.id);$('stage').scrollIntoView({block:'start'})}};$('plan').onchange=e=>{const k=e.target.dataset.k;if(e.target.checked)st.done[k]=1;else delete st.done[k];e.target.closest('li').classList.toggle('done',e.target.checked);keep()};

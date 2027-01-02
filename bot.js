@@ -68,6 +68,7 @@ async function produce(n, want) {
         await talk(); info.voice = cfg.voice.narrator;
       } catch (e) { say('The deep voice had a problem (' + e.message.split('\n')[0] + '), so the website voices are used.'); await pg.evaluate(() => X(`st.nar='deep';VT.ready=null;VT.w=null;VT.fail='';VT.cache.clear();0`)); } finally { big.stop(); }
       if (!info.voice) await talk();
+      info.cover = await pg.evaluate(() => X('window.R.D0-1.1'));  // the title picture, before the spoken ending
       await grab(`(async()=>{let r=window.R;const o=await encode(r,()=>{});if(!o.sound)throw Error('The video has no sound.');return o.blob})()`, 'raw.mp4');
       sh('ffmpeg', ['-v', 'error', '-y', '-i', `${OUT}/raw.mp4`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '21', '-maxrate', '5M', '-bufsize', '10M', '-pix_fmt', 'yuv420p', '-g', '60', '-c:a', 'aac', '-ar', '44100', '-ac', '2', '-b:a', '128k', '-movflags', '+faststart', `${OUT}/reel.mp4`]);
       fs.rmSync(`${OUT}/raw.mp4`);
@@ -142,7 +143,7 @@ async function igReady(id, name) {
 // try each public address in turn
 async function igBox(me, urls, key, more, name) { let err; for (const u of urls) try { const j = await api('POST', `${IG}/${me}/media`, { ...more, [key]: u, access_token: await igToken() }, name); await igReady(j.id, name); return j.id; } catch (e) { err = e; say(e.message); } throw err; }
 const igPublish = async (me, id, name) => (await api('POST', `${IG}/${me}/media_publish`, { creation_id: id, access_token: await igToken() }, name)).id;
-const caption = i => `${i.cap}\n\n${i.tags}`.slice(0, 2200);
+const caption = (i, yt) => `${i.cap}\n\n${yt ? 'Like and subscribe' : 'Like, save and follow' + (cfg.instagram.username ? ' @' + cfg.instagram.username : '')} for a new story every day.\n\n${i.tags}`.slice(0, 2200);
 
 // ----- YouTube -----
 async function ytToken() { return (await api('POST', `${GO}/token`, { client_id: E.YT_CLIENT_ID, client_secret: E.YT_CLIENT_SECRET, refresh_token: E.YT_REFRESH_TOKEN, grant_type: 'refresh_token' }, 'Opening your YouTube account')).access_token; }
@@ -150,7 +151,7 @@ async function ytPost(i) {
   const t = await ytToken(), f = fs.readFileSync(`${OUT}/reel.mp4`), clean = s => s.replace(/[<>]/g, '');
   const title = clean(i.title + (i.part && !/part \d/i.test(i.title) ? `, part ${i.part[0]} of ${i.part[1]}` : '')).slice(0, 90) + ' #Shorts';
   const r = await fetch(`${YT}/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status`, { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json', 'x-upload-content-type': 'video/mp4', 'x-upload-content-length': String(f.length) },
-    body: JSON.stringify({ snippet: { title, description: clean(caption(i)), tags: i.tags.replace(/#/g, '').split(' ').filter(Boolean).slice(0, 12), categoryId: '1', defaultLanguage: 'en' }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: !!cfg.youtube.madeForKids } }) });
+    body: JSON.stringify({ snippet: { title, description: clean(caption(i, true)), tags: i.tags.replace(/#/g, '').split(' ').filter(Boolean).slice(0, 12), categoryId: '1', defaultLanguage: 'en' }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: !!cfg.youtube.madeForKids } }) });
   if (!r.ok) throw Error('YouTube: ' + ((await r.json().catch(() => ({}))).error?.message || r.status));
   const p = await fetch(r.headers.get('location'), { method: 'PUT', headers: { authorization: 'Bearer ' + t, 'content-type': 'video/mp4' }, body: f }), j = await p.json().catch(() => ({}));
   if (!p.ok) throw Error('YouTube: ' + (j.error?.message || p.status)); if (j.status?.privacyStatus && j.status.privacyStatus != 'public') say(`YouTube set this video to ${j.status.privacyStatus}. Change it to Public in YouTube Studio.`); return j.id;
@@ -182,7 +183,7 @@ async function main() {
   if (to.includes('yt')) try { ok('yt', await ytPost(i), n, i.title); } catch (e) { bad.push(e.message); }
   if (to.includes('ig')) try {
     if (me.err) throw me.err; const files = ['reel.mp4', ...(i.story || []).slice(0, 1)], urls = host(files);
-    const box = await igBox(me.id, urls[0], 'video_url', { media_type: 'REELS', caption: caption(i), share_to_feed: 'true', thumb_offset: String(Math.round(Math.max(0, i.seconds - 1.1) * 1000)) }, 'Reel'); ok('ig', await igPublish(me.id, box, 'Reel'), n, i.title);
+    const box = await igBox(me.id, urls[0], 'video_url', { media_type: 'REELS', caption: caption(i), share_to_feed: 'true', thumb_offset: String(Math.round(Math.max(0, i.cover) * 1000)) }, 'Reel'); ok('ig', await igPublish(me.id, box, 'Reel'), n, i.title);
     if (urls[1]) try { const s = await igBox(me.id, urls[1], 'image_url', { media_type: 'STORIES' }, 'Story'); await igPublish(me.id, s, 'Story'); say('Story posted.'); } catch (e) { bad.push(e.message); }
   } catch (e) { bad.push(e.message); }
   remember(); if (bad.length) throw Error(bad.join('\n'));
